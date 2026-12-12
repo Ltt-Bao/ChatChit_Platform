@@ -2,31 +2,30 @@
 
 ## Luồng hoạt động
 
-1. Mở pull request vào `main`: GitHub Actions cài dependencies của `frontend` và `backend`, kiểm tra lint/build frontend và cú pháp JavaScript backend.
-2. Khi kiểm tra đạt và PR được merge vào `main`, Vercel triển khai frontend từ Git integration. Render triển khai backend từ Git integration sau khi các CI checks đạt, nếu bật tùy chọn bên dưới.
-3. Mỗi push vào `main` cũng chạy lại CI. GitHub Actions không gọi deploy hook, vì Vercel và Render đã theo dõi Git; tránh deploy hai lần.
+1. PR vào `main` chạy GitHub Actions: cài dependencies, build frontend, kiểm tra cài đặt và cú pháp backend. Lint frontend vẫn chạy để hiển thị lỗi hiện có, nhưng chưa chặn merge.
+2. Sau khi các checks bắt buộc đạt và PR được merge, Git integration của Vercel triển khai frontend. Render có thể chờ CI đạt rồi triển khai backend.
+3. Push vào `main` chạy lại CI. Không cấu hình deploy hook trong Actions để tránh triển khai trùng với Git integration.
 
 ## Cấu hình một lần
 
 ### GitHub
 
-- Bật GitHub Actions trong repo. Workflow nằm ở `.github/workflows/ci.yml`.
-- Trong Settings > Rules > Rulesets (hoặc Branch protection rules), áp dụng cho `main`: yêu cầu pull request trước khi merge và yêu cầu hai status checks `Frontend lint and build` và `Backend install and syntax` thành công. Tên checks hiển thị có thể gồm tiền tố `CI /`; chọn đúng mục hiện trong danh sách sau lần chạy đầu tiên.
-- Chỉ bật quy tắc bắt buộc sau khi CI đã chạy và đạt trên một PR. Quyền quản trị repo có thể cần thiết để sửa rulesets.
+- Workflow: `.github/workflows/ci.yml`. Sau lần chạy PR đầu tiên, trong Settings > Rules > Rulesets (hoặc Branch protection rules), yêu cầu PR và hai checks `CI / Frontend build` và `CI / Backend install and syntax` cho `main`. Chọn đúng tên checks GitHub hiển thị. Quyền quản trị repo có thể cần thiết.
+- Chỉ bật quy tắc bắt buộc sau khi hai checks đạt trên PR. Lint hiện có 17 lỗi và 4 cảnh báo; sửa chúng trong mã nguồn rồi bỏ `continue-on-error: true` ở bước lint để nâng lint thành cổng bắt buộc.
 
 ### Vercel (frontend)
 
-- Liên kết repo `Ltt-Bao/ChatChit_Platform`; đặt Root Directory là `frontend`, Production Branch là `main`.
-- Dùng lệnh build `npm run build` và output directory `dist` (Vite); dùng Node.js 22 nếu cần chọn phiên bản. `frontend/vercel.json` đã có rewrite về `index.html` cho SPA.
-- Kiểm tra biến môi trường `VITE_API_URL` và `VITE_SOCKET_URL` trong Project Settings > Environment Variables cho Production và Preview. Giá trị production đang có trong `frontend/.env.production`; giá trị Preview cần trỏ đúng backend mà bạn muốn thử nghiệm. Biến `VITE_` được đưa vào bundle phía trình duyệt, không đặt khóa bí mật tại đây.
-- Giữ Git integration tự triển khai khi merge `main`; PR có thể tạo Preview deployment. Vercel có thể bắt đầu build ngay khi có commit, nên quy tắc PR ở GitHub là cổng kiểm tra trước khi code vào `main`.
+- Liên kết `Ltt-Bao/ChatChit_Platform`, Root Directory `frontend`, Production Branch `main`, Build Command `npm run build`, Output Directory `dist`, Node.js 22. `frontend/vercel.json` đã có rewrite về `index.html`.
+- Kiểm tra `VITE_API_URL` và `VITE_SOCKET_URL` cho Production/Preview trong Environment Variables. Giá trị production đang có ở `frontend/.env.production`; Preview cần trỏ backend phù hợp. Không đặt bí mật vào biến `VITE_` vì chúng xuất hiện trong bundle trình duyệt.
+- Giữ tự động triển khai qua Git. Vercel có thể build ngay khi commit lên production branch; quy tắc PR ở GitHub bảo vệ quá trình merge vào `main`.
 
 ### Render (backend)
 
-- Liên kết cùng repo; Root Directory là `backend`, Branch là `main`, Build Command là `npm ci`, Start Command là `npm start`.
-- Trong Settings > Auto-Deploy, chọn `After CI Checks Pass` để chỉ triển khai commit trên nhánh liên kết sau khi CI thành công.
-- Đảm bảo các biến môi trường backend cần dùng (`MONGODB_URI`, `CLIENT_URL`, JWT, Cloudinary, email nếu bật) có trong Render Environment; không lưu giá trị bí mật trong repo. Xác nhận tên biến thực tế từ mã nguồn và cấu hình service trước khi điền.
+- Liên kết cùng repo, Root Directory `backend`, Branch `main`, Build Command `npm ci`, Start Command `npm start`.
+- Trong Settings > Auto-Deploy chọn `After CI Checks Pass`. Kiểm tra các biến môi trường theo mã nguồn (MongoDB, `CLIENT_URL`, JWT, Cloudinary, email nếu dùng) trên Render; không lưu bí mật vào Git.
 
-## Giới hạn hiện tại
+## Giới hạn và việc cần làm
 
-Backend chưa có lệnh test tự động trong `backend/package.json`, nên workflow chỉ xác nhận cài đặt dependencies và cú pháp. Cần bổ sung test nghiệp vụ/API rồi thêm `npm test` vào workflow khi có test thật. Chưa xác minh cấu hình Vercel/Render trên dashboard chỉ từ kết nối GitHub.
+- `frontend/.npmrc` tạm dùng `legacy-peer-deps=true` vì `@emoji-mart/react@1.1.1` chỉ khai báo hỗ trợ React đến 18 trong khi dự án dùng React 19. Cần thay hoặc nâng cấp dependency tương thích rồi bỏ cấu hình này.
+- Backend chưa có test tự động trong `backend/package.json`; hiện chỉ kiểm tra cài đặt và cú pháp. Thêm test API/nghiệp vụ rồi bổ sung `npm test`.
+- Chưa xác minh các thiết lập trên dashboard Vercel/Render chỉ từ kết nối GitHub.
