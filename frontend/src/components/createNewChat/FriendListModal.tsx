@@ -43,7 +43,7 @@ const FriendListModal = () => {
           Danh sách bạn bè
         </h1>
 
-        <div className="space-y-2 mã-h-60 overflow-y-auto">
+        <div className="max-h-60 space-y-2 overflow-y-auto">
           {friends.map((friends) => (
             <Card
               key={friends._id}
@@ -67,6 +67,7 @@ const FriendListModal = () => {
                   <span className="text-sm text-muted-foreground">
                     @{friends.username}
                   </span>
+                  {friends.bio && <p className="whitespace-pre-wrap break-words text-sm text-muted-foreground">{friends.bio}</p>}
                 </div>
                 {/* action */}
                 <DropdownMenu>

@@ -82,24 +82,17 @@ export const acceptFriendRequest = async (req, res) => {
 
         await FriendRequest.findByIdAndDelete(requestId);
 
-        const from = await User.findById(request.from).select("id displayName avatarUrl").lean();
-        const acceptor = await User.findById(userId).select("id displayName avatarUrl").lean();
+        const profileFields = "displayName avatarUrl username bio";
+        const from = await User.findById(request.from).select(profileFields).lean();
+        const acceptor = await User.findById(userId).select(profileFields).lean();
 
         io.to(request.from.toString()).emit("friend-request-accepted", {
-            newFriend: {
-                _id: acceptor._id,
-                displayName: acceptor.displayName,
-                avatarUrl: acceptor.avatarUrl
-            }
+            newFriend: acceptor,
         });
 
         return res.status(200).json({
             message: "Chấp nhận lời mời kết bạn thành công",
-            newFriend: {
-                _id: from?._id,
-                displayName: from?.displayName,
-                avatarUrl: from?.avatarUrl
-            }
+            newFriend: from,
         })
     } catch (error) {
         console.error("Lỗi khi chấp nhận lời mời kết bạn", error);
@@ -145,8 +138,8 @@ export const getAllFriend = async (req, res) => {
             ],
         })
 
-            .populate("userA", "_id displayName avatarUrl username")
-            .populate("userB", "_id displayName avatarUrl username")
+            .populate("userA", "_id displayName avatarUrl username bio")
+            .populate("userB", "_id displayName avatarUrl username bio")
             .lean();
 
         if (!friendShip) {

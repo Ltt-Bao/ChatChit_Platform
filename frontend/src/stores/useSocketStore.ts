@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { io, type Socket } from "socket.io-client";
 import { useAuthStore } from "./useAuthStore";
 import type { SocketState } from "@/type/store";
+import type { ProfileFields, User } from "@/type/user";
 import { useChatStore } from "./useChatStore";
 import { useFriendStore } from "./useFriendStore";
 import { toast } from "sonner";
@@ -24,13 +25,49 @@ export const useSocketStore = create<SocketState>((set, get) => ({
 
     set({ socket });
 
+    let hasConnected = false;
     socket.on("connect", () => {
       console.log("Đã kết nối với socket");
+      if (hasConnected) {
+        void useFriendStore.getState().getFriend();
+        void useChatStore.getState().fetchConversations();
+      }
+      hasConnected = true;
+    });
+
+    const updateParticipantName = ({ _id, displayName }: Pick<User, "_id" | "displayName">) => {
+      useChatStore.setState(({ conversations }) => ({
+        conversations: conversations.map((conversation) => ({
+          ...conversation,
+          participants: conversation.participants.map((participant) =>
+            participant._id === _id ? { ...participant, displayName } : participant,
+          ),
+        })),
+      }));
+    };
+
+    socket.on("participant-name-updated", updateParticipantName);
+    socket.on("profile-updated", (profile: ProfileFields & Pick<User, "_id">) => {
+      const { user, setUser } = useAuthStore.getState();
+      if (user?._id === profile._id) {
+        setUser({ ...user, ...profile });
+      }
+      useFriendStore.setState(({ friends }) => ({
+        friends: friends.map((friend) => friend._id === profile._id ? { ...friend, ...profile } : friend),
+      }));
+      updateParticipantName(profile);
     });
     // online users
     socket.on("online-users", (userIds) => {
       set({ onlineUsers: userIds });
     });
+    socket.on("online-status-visibility-updated", ({ _id, showOnlineStatus }: { _id: string; showOnlineStatus: boolean }) => {
+      const { user, setUser } = useAuthStore.getState();
+      if (user?._id === _id && user.showOnlineStatus !== showOnlineStatus) {
+        setUser({ ...user, showOnlineStatus });
+      }
+    });
+    socket.on("disconnect", () => set({ onlineUsers: [] }));
     //new message
     socket.on("new-message", ({ message, conversation, unreadCounts }) => {
       useChatStore.getState().addMessage(message);

@@ -8,10 +8,11 @@ import { useChatStore } from "./useChatStore";
 export const useUserStore = create<UserState>(() => ({
   updateAvatarUrl: async (formData) => {
     try {
-      const { user, setUser } = useAuthStore.getState();
+      const userId = useAuthStore.getState().user?._id;
       const data = await userService.uploadAvatar(formData);
+      const { user, setUser } = useAuthStore.getState();
 
-      if (user) {
+      if (user && user._id === userId) {
         setUser({
           ...user,
           avatarUrl: data.avatarUrl,

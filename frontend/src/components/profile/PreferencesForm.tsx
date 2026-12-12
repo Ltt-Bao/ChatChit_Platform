@@ -10,12 +10,31 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { useThemeStore } from "@/stores/useThemeStore";
 import { useState } from "react";
+import { toast } from "sonner";
+import { userService } from "@/services/userService";
+import { useAuthStore } from "@/stores/useAuthStore";
 
 const PreferencesForm = () => {
   const { isDark, toggleTheme } = useThemeStore();
+  const user = useAuthStore((state) => state.user);
+  const [savingOnlineStatus, setSavingOnlineStatus] = useState(false);
 
-  //   các bạn cần handle logic setOnlineStatus
-  const [onlineStatus, setOnlineStatus] = useState(false);
+  const saveOnlineStatus = async (showOnlineStatus: boolean) => {
+    if (!user || savingOnlineStatus) return;
+
+    setSavingOnlineStatus(true);
+    try {
+      const savedStatus = await userService.updateOnlineStatus(showOnlineStatus);
+      const { user: currentUser, setUser } = useAuthStore.getState();
+      if (currentUser?._id === user._id && currentUser.showOnlineStatus !== savedStatus) {
+        setUser({ ...currentUser, showOnlineStatus: savedStatus });
+      }
+    } catch {
+      toast.error("Không thể lưu cài đặt hiển thị trạng thái online. Vui lòng thử lại.");
+    } finally {
+      setSavingOnlineStatus(false);
+    }
+  };
 
   return (
     <Card className="glass-strong border-border/30">
@@ -47,7 +66,6 @@ const PreferencesForm = () => {
               id="theme-toggle"
               checked={isDark}
               onCheckedChange={toggleTheme}
-              className="data-[state=checked]:bg-primary-glow"
             />
             <Moon className="h-4 w-4 text-muted-foreground" />
           </div>
@@ -62,15 +80,16 @@ const PreferencesForm = () => {
             >
               Hiển thị trạng thái online
             </Label>
-            <p className="text-sm text-muted-foreground">
+            <p id="online-status-description" className="text-sm text-muted-foreground">
               Cho phép người khác thấy khi bạn đang online
             </p>
           </div>
           <Switch
             id="online-status"
-            checked={onlineStatus}
-            onCheckedChange={setOnlineStatus}
-            className="data-[state=checked]:bg-primary-glow"
+            checked={!!user && user.showOnlineStatus !== false}
+            disabled={!user || savingOnlineStatus}
+            aria-describedby="online-status-description"
+            onCheckedChange={saveOnlineStatus}
           />
         </div>
       </CardContent>

@@ -6,6 +6,7 @@ export interface User {
   avatarUrl?: string;
   bio?: string;
   phone?: string;
+  showOnlineStatus?: boolean;
   createdAt: string;
   updatedAt: string;
   role: "user" | "admin";
@@ -16,7 +17,10 @@ export interface Friend {
   username: string;
   displayName: string;
   avatarUrl?: string;
+  bio?: string;
 }
+
+export type ProfileFields = Pick<User, "displayName" | "username"> & { bio: string };
 
 export interface FriendRequest {
   _id: string;

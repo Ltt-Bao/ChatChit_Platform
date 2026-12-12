@@ -4,6 +4,7 @@ import { authService } from '@/services/authService'
 import type { authState } from '@/type/store'
 import { persist } from 'zustand/middleware'
 import { useChatStore } from './useChatStore'
+import { isAxiosError } from 'axios'
 
 export const useAuthStore = create<authState>()(
     persist((set, get) => ({
@@ -99,16 +100,14 @@ export const useAuthStore = create<authState>()(
         refresh: async () => {
             try {
                 set({ loading: true })
-                const { user, fetchMe, setAccessToken } = get();
+                const { fetchMe, setAccessToken } = get();
                 const accessToken = await authService.refresh();
 
                 setAccessToken(accessToken);
-                if (!user) {
-                    await fetchMe();
-                }
+                await fetchMe();
             } catch (error) {
                 console.error(error);
-                const status = error.response?.status;
+                const status = isAxiosError(error) ? error.response?.status : undefined;
                 if (status === 403) {
                     toast.error("Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại");
                 }

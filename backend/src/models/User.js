@@ -40,6 +40,10 @@ const userSchema = new mongoose.Schema({
         sparse: true, // cho phép trùng lặp giá trị (nếu có) nhưng không bắt buộc
         trim: true
     },
+    showOnlineStatus: {
+        type: Boolean,
+        default: true,
+    },
     role: {
         type: String,
         enum: ["user", "admin"],
