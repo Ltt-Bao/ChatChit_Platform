@@ -1,7 +1,7 @@
-name: CD - Vercel frontend check
+name: CD - Verify Vercel and Render
 
-# Vercel's Git integration deploys main. This job checks that the public
-# frontend responds after the main-branch CI workflow succeeds.
+# Git integrations deploy main; this workflow checks both public services
+# after the main-branch CI workflow succeeds.
 on:
   workflow_run:
     workflows: [CI]
@@ -14,12 +14,12 @@ permissions:
 
 jobs:
   production-smoke:
-    name: Verify frontend production
+    name: Verify frontend and backend production
     if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 12
     steps:
-      - name: Check Vercel site
+      - name: Check Vercel frontend
         env:
           SITE_URL: https://chat-chit-platform.vercel.app/
         run: |
@@ -29,8 +29,27 @@ jobs:
               echo "### Frontend production: $SITE_URL" >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
-            echo "Attempt $attempt: waiting for the frontend"
+            echo "Attempt $attempt: waiting for frontend"
             sleep 10
           done
           echo "Frontend production check failed: $SITE_URL" >&2
+          exit 1
+      - name: Check Render backend and database
+        env:
+          BACKEND_URL: https://chatchit-backend-manhdungk506.onrender.com
+        run: |
+          for attempt in $(seq 1 4); do
+            if status=$(curl --silent --show-error --location --max-time 90 -o /tmp/backend.json -w '%{http_code}' "$BACKEND_URL/api/auth/verify/health-check-probe"); then
+              if [ "$status" = "400" ] && grep -q 'Token xác nhận không hợp lệ' /tmp/backend.json; then
+                echo "Backend and database are responding: $BACKEND_URL"
+                echo "### Backend production: $BACKEND_URL" >> "$GITHUB_STEP_SUMMARY"
+                exit 0
+              fi
+              echo "Attempt $attempt: backend returned HTTP $status"
+            else
+              echo "Attempt $attempt: backend request failed"
+            fi
+            sleep 15
+          done
+          echo "Backend production check failed: $BACKEND_URL" >&2
           exit 1
