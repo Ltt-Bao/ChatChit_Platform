@@ -1,0 +1,36 @@
+name: CD - Vercel frontend check
+
+# Vercel's Git integration deploys main. This job checks that the public
+# frontend responds after the main-branch CI workflow succeeds.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  production-smoke:
+    name: Verify frontend production
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Check Vercel site
+        env:
+          SITE_URL: https://chat-chit-platform.vercel.app/
+        run: |
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent --show-error --location --max-time 20 "$SITE_URL" -o /tmp/chatchit.html && grep -q '<title>ChatChit</title>' /tmp/chatchit.html; then
+              echo "Frontend is live: $SITE_URL"
+              echo "### Frontend production: $SITE_URL" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            echo "Attempt $attempt: waiting for the frontend"
+            sleep 10
+          done
+          echo "Frontend production check failed: $SITE_URL" >&2
+          exit 1
